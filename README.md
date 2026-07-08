@@ -29,6 +29,9 @@ npm run format      # Prettier
 
 ## Endpoints
 
+Route paths are centralized in `lib/endpoints.ts` (`ENDPOINTS.CONTACT`, etc.) —
+add new paths there rather than hardcoding strings elsewhere.
+
 ### `POST /api/contact`
 
 Validates and forwards a contact form submission (see

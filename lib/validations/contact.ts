@@ -9,8 +9,9 @@ export const contactFormSchema = z.object({
     .min(7, "Please enter a valid phone number.")
     .max(20)
     .optional()
-    .or(z.literal("")),
-  subject: z.string().trim().max(100).optional().or(z.literal("")),
+    .or(z.literal(""))
+    .default(""),
+  subject: z.string().trim().max(100).optional().or(z.literal("")).default(""),
   message: z
     .string()
     .trim()
