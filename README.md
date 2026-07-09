@@ -2,8 +2,8 @@
 
 Standalone backend for the [corporate-portfolio](../corporate-portfolio)
 frontend, kept in its own repo/deployment so frontend and backend can be
-built, deployed, and scaled independently. Currently handles one endpoint:
-contact form submissions.
+built, deployed, and scaled independently. Currently handles two endpoints:
+contact form submissions and newsletter signups.
 
 ## Quick start
 
@@ -41,6 +41,12 @@ instant UX feedback, this route re-validates as the source of truth). Sends
 an email via [Resend](https://resend.com) if `RESEND_API_KEY` and
 `CONTACT_TO_EMAIL` are set; otherwise logs the submission to the console so
 the endpoint works end-to-end in local dev without an email provider.
+
+### `POST /api/newsletter`
+
+Validates and forwards a newsletter signup (see
+`lib/validations/newsletter.ts` for the schema — single `email` field). Same
+Resend-or-log-in-dev behavior as `/api/contact`.
 
 ## CORS
 
