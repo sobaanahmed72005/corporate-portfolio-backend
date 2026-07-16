@@ -50,12 +50,17 @@ the endpoint works end-to-end in local dev without an email provider.
 
 ### `POST /api/newsletter`
 
-Validates an email address (`lib/validations/newsletter.ts`) and, same as
-`/api/contact`, either emails a "new subscriber" notification to
-`CONTACT_TO_EMAIL` or logs it in dev. There's no subscriber list/storage
-here yet — this just notifies the site owner per signup. If subscriber
-volume grows, swap this for a real list provider (Resend Audiences,
-Mailchimp, etc.) instead of manual notifications.
+Validates an email address (`lib/validations/newsletter.ts`) and does two
+independent, best-effort things, neither blocking the other or the
+response: stores the subscriber in corporate-portfolio-cms's Newsletter
+Subscriber content type (via `STRAPI_URL`/`STRAPI_NEWSLETTER_TOKEN`), and
+emails a "new subscriber" notification to `CONTACT_TO_EMAIL` (same as
+`/api/contact`). A duplicate signup is treated as expected, not an error.
+Either channel can be left unconfigured — signups still return success and
+whichever channel is configured still fires; failures are logged, never
+surfaced to the visitor. If subscriber volume grows enough to need real
+list management (segments, unsubscribe, campaigns), swap the storage side
+for a dedicated provider (Resend Audiences, Mailchimp, etc.).
 
 ## CORS
 
@@ -69,7 +74,13 @@ See `.env.example`:
 
 - `ALLOWED_ORIGIN` — the frontend's origin, for CORS.
 - `RESEND_API_KEY` — optional in dev, required in production.
-- `CONTACT_TO_EMAIL` — destination address for contact form emails.
+- `CONTACT_TO_EMAIL` — destination address for contact form and newsletter
+  notification emails.
+- `STRAPI_URL` / `STRAPI_NEWSLETTER_TOKEN` — optional; without them,
+  newsletter signups are still accepted but not stored anywhere. The token
+  must be scoped to create-only on newsletter-subscriber (Strapi admin:
+  Settings > API Tokens > Custom) — never the frontend's read-only token or
+  a full-access one.
 
 ## Deployment
 
