@@ -2,8 +2,8 @@
 
 Standalone backend for the [corporate-portfolio](../corporate-portfolio)
 frontend, kept in its own repo/deployment so frontend and backend can be
-built, deployed, and scaled independently. Currently handles one endpoint:
-contact form submissions.
+built, deployed, and scaled independently. Currently handles two endpoints:
+contact form submissions and newsletter signups.
 
 ## Quick start
 
@@ -32,6 +32,12 @@ npm run format      # Prettier
 Route paths are centralized in `lib/endpoints.ts` (`ENDPOINTS.CONTACT`, etc.) —
 add new paths there rather than hardcoding strings elsewhere.
 
+Both endpoints are rate-limited (5 requests/minute/IP, independent buckets
+per endpoint), guard against oversized request bodies, and check a hidden
+`website` honeypot field — a bot that fills every field gets a normal
+`{ok:true}` response with nothing actually sent, so it gets no signal it was
+caught.
+
 ### `POST /api/contact`
 
 Validates and forwards a contact form submission (see
@@ -41,6 +47,15 @@ instant UX feedback, this route re-validates as the source of truth). Sends
 an email via [Resend](https://resend.com) if `RESEND_API_KEY` and
 `CONTACT_TO_EMAIL` are set; otherwise logs the submission to the console so
 the endpoint works end-to-end in local dev without an email provider.
+
+### `POST /api/newsletter`
+
+Validates an email address (`lib/validations/newsletter.ts`) and, same as
+`/api/contact`, either emails a "new subscriber" notification to
+`CONTACT_TO_EMAIL` or logs it in dev. There's no subscriber list/storage
+here yet — this just notifies the site owner per signup. If subscriber
+volume grows, swap this for a real list provider (Resend Audiences,
+Mailchimp, etc.) instead of manual notifications.
 
 ## CORS
 
