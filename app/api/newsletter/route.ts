@@ -31,13 +31,18 @@ async function storeSubscriber(email: string): Promise<void> {
     });
 
     if (!res.ok) {
-      // A duplicate signup (already subscribed) hits Strapi's unique
-      // constraint and comes back as a 400 — expected, not a real failure.
-      if (res.status === 400) {
-        console.info(`[newsletter] subscriber already exists: ${email}`);
-      } else {
-        console.error(`[newsletter] failed to store subscriber (${res.status}): ${await res.text()}`);
-      }
+      console.error(`[newsletter] failed to store subscriber (${res.status}): ${await res.text()}`);
+      return;
+    }
+
+    // The create endpoint always responds 200 (see the CMS controller —
+    // status never varies by outcome, as defense-in-depth against email
+    // enumeration). Duplicate-vs-new is instead carried in the body's
+    // `alreadySubscribed` field, which only this trusted, token-holding
+    // caller ever sees.
+    const body = (await res.json()) as { data?: { alreadySubscribed?: boolean } };
+    if (body?.data?.alreadySubscribed) {
+      console.info(`[newsletter] subscriber already exists: ${email}`);
     }
   } catch (error) {
     console.error("[newsletter] failed to reach CMS to store subscriber:", error);
