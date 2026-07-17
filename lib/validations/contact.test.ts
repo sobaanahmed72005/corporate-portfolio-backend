@@ -48,4 +48,31 @@ describe("contactFormSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("rejects a message over the 2000-character limit", () => {
+    const result = contactFormSchema.safeParse({
+      name: "Ali Raza",
+      email: "ali@example.com",
+      message: "a".repeat(2001),
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a name over the 100-character limit", () => {
+    const result = contactFormSchema.safeParse({
+      name: "a".repeat(101),
+      email: "ali@example.com",
+      message: "I'd like a quote for a CCTV installation at my shop.",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts (but does not sanitize) a message containing script tags — XSS mitigation is the email renderer's job, not this schema's", () => {
+    const result = contactFormSchema.safeParse({
+      name: "Ali Raza",
+      email: "ali@example.com",
+      message: "<script>alert(1)</script> please call me back",
+    });
+    expect(result.success).toBe(true);
+  });
 });

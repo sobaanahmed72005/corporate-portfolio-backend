@@ -6,7 +6,10 @@ import { z } from "zod";
  * server-side as the source of truth (never trust the client).
  */
 export const newsletterFormSchema = z.object({
-  email: z.string().trim().email("Please enter a valid email address."),
+  // 254 is RFC 5321's max total email length — .email() alone doesn't cap
+  // length, so without this an absurdly long "local-part@example.com" still
+  // passes format validation.
+  email: z.string().trim().email("Please enter a valid email address.").max(254),
 });
 
 export type NewsletterFormValues = z.infer<typeof newsletterFormSchema>;

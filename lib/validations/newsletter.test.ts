@@ -16,4 +16,14 @@ describe("newsletterFormSchema", () => {
     const result = newsletterFormSchema.safeParse({});
     expect(result.success).toBe(false);
   });
+
+  it("rejects a script tag posing as an email — fails email format, not a sanitization concern", () => {
+    const result = newsletterFormSchema.safeParse({ email: "<script>alert(1)</script>" });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects an absurdly long string", () => {
+    const result = newsletterFormSchema.safeParse({ email: `${"a".repeat(5000)}@example.com` });
+    expect(result.success).toBe(false);
+  });
 });

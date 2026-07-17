@@ -34,10 +34,11 @@ export async function POST(request: Request) {
   }
 
   const { name, email, phone, subject, message } = parsed.data;
-  // Strip line breaks before this reaches an email subject line — cheap
+  // Strip line breaks before these reach an email subject line — cheap
   // defense-in-depth even though Resend's structured API (not raw SMTP
   // headers built by this code) already prevents true header injection.
   const safeName = name.replace(/[\r\n]+/g, " ").trim();
+  const safeSubject = subject.replace(/[\r\n]+/g, " ").trim();
   const toEmail = env.EMAIL_CONFIG.CONTACT_TO_EMAIL;
 
   if (!resend || !toEmail) {
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
       name: safeName,
       email,
       phone,
-      subject,
+      subject: safeSubject,
       message,
     });
     return NextResponse.json({ ok: true }, { headers: corsHeaders() });
@@ -74,10 +75,10 @@ export async function POST(request: Request) {
       from: env.EMAIL_CONFIG.FROM_ADDRESS,
       to: toEmail,
       replyTo: email,
-      subject: subject
-        ? `New contact form submission: ${subject}`
+      subject: safeSubject
+        ? `New contact form submission: ${safeSubject}`
         : `New contact form submission from ${safeName}`,
-      text: `Name: ${safeName}\nEmail: ${email}\nPhone: ${phone}\nSubject: ${subject}\n\nMessage:\n${message}`,
+      text: `Name: ${safeName}\nEmail: ${email}\nPhone: ${phone}\nSubject: ${safeSubject}\n\nMessage:\n${message}`,
     });
     return NextResponse.json({ ok: true }, { headers: corsHeaders() });
   } catch (error) {
