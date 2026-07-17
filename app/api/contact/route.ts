@@ -45,12 +45,14 @@ export async function POST(request: Request) {
     if (env.IS_PRODUCTION) {
       const missing = missingEmailConfig();
       console.error(`[contact] Missing required config in production: ${missing.join(", ")}`);
+      // Deliberately generic — the specific missing vars are logged above for
+      // operators, but must never reach an unauthenticated caller.
       return NextResponse.json(
         {
           ok: false,
           error: {
             code: "EMAIL_NOT_CONFIGURED",
-            message: `Email service not configured: missing ${missing.join(", ")}`,
+            message: "Something went wrong. Please try again later.",
           },
         },
         { status: 500, headers: corsHeaders() },

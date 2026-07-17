@@ -98,6 +98,42 @@ describe("POST /api/contact", () => {
     const otherRes = await POST(postRequest(validPayload, otherIp));
     expect(otherRes.status).toBe(200);
   });
+
+  it("returns a generic 500 without leaking missing env var names when misconfigured in production", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/env", () => ({
+      env: {
+        IS_PRODUCTION: true,
+        CORS_CONFIG: { ALLOWED_ORIGIN: "http://localhost:3000" },
+        RATE_LIMIT_TRUSTED_PROXY_HOPS: 1,
+        EMAIL_CONFIG: {
+          RESEND_API_KEY: undefined,
+          CONTACT_TO_EMAIL: undefined,
+          FROM_ADDRESS: "Website <onboarding@resend.dev>",
+        },
+        CMS_CONFIG: { STRAPI_URL: undefined, STRAPI_NEWSLETTER_TOKEN: undefined },
+      },
+    }));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { POST: prodPost } = await import("./route");
+      const res = await prodPost(postRequest(validPayload, freshIp()));
+      expect(res.status).toBe(500);
+
+      const bodyText = JSON.stringify(await res.json());
+      expect(bodyText).not.toContain("RESEND_API_KEY");
+      expect(bodyText).not.toContain("CONTACT_TO_EMAIL");
+      expect(bodyText).toContain("Something went wrong");
+
+      // The specific missing vars should still reach server-side logs.
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("RESEND_API_KEY"));
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("CONTACT_TO_EMAIL"));
+    } finally {
+      vi.doUnmock("@/lib/env");
+      vi.resetModules();
+    }
+  });
 });
 
 describe("OPTIONS /api/contact", () => {
