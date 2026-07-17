@@ -15,10 +15,10 @@ export async function OPTIONS() {
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  if (isRateLimited(ip)) {
+  if (isRateLimited(`contact:${ip}`)) {
     return NextResponse.json(
       { ok: false, error: { message: "Too many requests. Please wait a minute and try again." } },
-      { status: 429, headers: corsHeaders() },
+      { status: 429, headers: { ...corsHeaders(), "Retry-After": "60" } },
     );
   }
 
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[contact] Failed to send email:", error);
     return NextResponse.json(
-      { ok: false, error: "Failed to send message" },
+      { ok: false, error: { message: "Failed to send message." } },
       { status: 502, headers: corsHeaders() },
     );
   }

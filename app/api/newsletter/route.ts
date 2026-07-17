@@ -84,7 +84,7 @@ export async function POST(request: Request) {
   if (isRateLimited(`newsletter:${ip}`)) {
     return NextResponse.json(
       { ok: false, error: { message: "Too many requests. Please wait a minute and try again." } },
-      { status: 429, headers: corsHeaders() },
+      { status: 429, headers: { ...corsHeaders(), "Retry-After": "60" } },
     );
   }
 
