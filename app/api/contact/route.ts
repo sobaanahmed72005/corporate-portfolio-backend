@@ -3,8 +3,7 @@ import { contactFormSchema } from "@/lib/validations/contact";
 import { corsHeaders } from "@/lib/cors";
 import { env } from "@/lib/env";
 import { resend } from "@/lib/resend";
-import { getClientIp, isRateLimited } from "@/lib/rate-limit";
-import { readBodyWithLimit, PayloadTooLargeError } from "@/lib/read-body";
+import { rateLimitGuard, parseJsonBody, isHoneypotTripped, missingEmailConfig } from "@/lib/api-handler";
 
 // Generous for name/email/phone/subject + a 2000-character message.
 const MAX_BODY_BYTES = 20_000;
@@ -14,42 +13,14 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request);
-  if (isRateLimited(`contact:${ip}`)) {
-    return NextResponse.json(
-      { ok: false, error: { message: "Too many requests. Please wait a minute and try again." } },
-      { status: 429, headers: { ...corsHeaders(), "Retry-After": "60" } },
-    );
-  }
+  const rateLimited = rateLimitGuard(request, "contact");
+  if (rateLimited) return rateLimited;
 
-  let raw: string;
-  try {
-    raw = await readBodyWithLimit(request, MAX_BODY_BYTES);
-  } catch (error) {
-    if (error instanceof PayloadTooLargeError) {
-      return NextResponse.json(
-        { ok: false, error: { message: "Request body too large." } },
-        { status: 413, headers: corsHeaders() },
-      );
-    }
-    throw error;
-  }
+  const parsedBody = await parseJsonBody(request, MAX_BODY_BYTES);
+  if (parsedBody.response) return parsedBody.response;
+  const { body } = parsedBody;
 
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { message: "Invalid request body." } },
-      { status: 400, headers: corsHeaders() },
-    );
-  }
-
-  // Honeypot: a hidden field real visitors never see or fill (the frontend
-  // form keeps it empty and visually hidden). Bots that fill every field
-  // trip this; we return the same success response a real submission gets,
-  // without sending an email, so scrapers get no signal they were caught.
-  if (typeof body === "object" && body !== null && Boolean((body as { website?: unknown }).website)) {
+  if (isHoneypotTripped(body)) {
     return NextResponse.json({ ok: true }, { headers: corsHeaders() });
   }
 
@@ -71,10 +42,7 @@ export async function POST(request: Request) {
 
   if (!resend || !toEmail) {
     if (env.IS_PRODUCTION) {
-      const missing = [
-        !env.EMAIL_CONFIG.RESEND_API_KEY && "RESEND_API_KEY",
-        !toEmail && "CONTACT_TO_EMAIL",
-      ].filter((name): name is string => Boolean(name));
+      const missing = missingEmailConfig();
       console.error(`[contact] Missing required config in production: ${missing.join(", ")}`);
       return NextResponse.json(
         {
@@ -103,7 +71,7 @@ export async function POST(request: Request) {
 
   try {
     await resend.emails.send({
-      from: "Website Contact Form <onboarding@resend.dev>",
+      from: env.EMAIL_CONFIG.FROM_ADDRESS,
       to: toEmail,
       replyTo: email,
       subject: subject
