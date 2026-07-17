@@ -72,6 +72,46 @@ describe("POST /api/newsletter", () => {
     expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
     expect(statuses[5]).toBe(429);
   });
+
+  it("still responds ok:true with no leaked env var names when misconfigured in production", async () => {
+    // notifyOwner is a best-effort side effect (Promise.allSettled) whose
+    // outcome never reaches the HTTP response, but this locks that
+    // guarantee in as a regression test — see the sibling issue fixed in
+    // /api/contact, where the missing-config detail *did* leak into the
+    // response body.
+    vi.resetModules();
+    vi.doMock("@/lib/env", () => ({
+      env: {
+        IS_PRODUCTION: true,
+        CORS_CONFIG: { ALLOWED_ORIGIN: "http://localhost:3000" },
+        RATE_LIMIT_TRUSTED_PROXY_HOPS: 1,
+        EMAIL_CONFIG: {
+          RESEND_API_KEY: undefined,
+          CONTACT_TO_EMAIL: undefined,
+          FROM_ADDRESS: "Website <onboarding@resend.dev>",
+        },
+        CMS_CONFIG: { STRAPI_URL: undefined, STRAPI_NEWSLETTER_TOKEN: undefined },
+      },
+    }));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { POST: prodPost } = await import("./route");
+      const res = await prodPost(postRequest({ email: "subscriber@example.com" }, freshIp()));
+      expect(res.status).toBe(200);
+
+      const bodyText = JSON.stringify(await res.json());
+      expect(bodyText).not.toContain("RESEND_API_KEY");
+      expect(bodyText).not.toContain("CONTACT_TO_EMAIL");
+
+      // The specific missing vars should still reach server-side logs.
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("RESEND_API_KEY"));
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("CONTACT_TO_EMAIL"));
+    } finally {
+      vi.doUnmock("@/lib/env");
+      vi.resetModules();
+    }
+  });
 });
 
 describe("OPTIONS /api/newsletter", () => {
